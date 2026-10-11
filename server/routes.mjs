@@ -9,6 +9,13 @@ import { Router } from "express";
 export function createApiRouter(state) {
   const router = Router();
 
+  // 存活探针，供容器编排使用。刻意不碰任何数据源：数据源不可达时大屏要照常
+  // 展播，不能因此被判死重启（数据源健康度见 /board/health）。
+  router.get("/ping", (_req, res) => {
+    res.set("cache-control", "no-store");
+    res.json({ ok: true, uptime: process.uptime() });
+  });
+
   // 首屏快照：一次拿全，避免大屏出现多段式加载。
   router.get("/board/snapshot", (_req, res) => {
     res.set("cache-control", "no-store");

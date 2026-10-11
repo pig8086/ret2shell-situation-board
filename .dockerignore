@@ -1,0 +1,22 @@
+# 凭据不打进镜像。配置一律在运行时用环境变量注入（--env-file / compose 的 env_file），
+# server/config.mjs 只在项目根找不到 .env 时才回落到进程环境，容器里天然走环境变量。
+.env
+.env.*
+!.env.example
+
+# 依赖与产物都在镜像里重新装、重新构建，本机的那份不进上下文。
+node_modules/
+dist/
+
+# 与运行无关：仓库元数据、文档配图（docs/screenshot-live.png 含真实队伍名）。
+.git/
+.gitignore
+docs/
+
+# 容器自身的描述文件，构建时用不到。
+Dockerfile
+.dockerignore
+docker-compose*.yml
+
+*.log
+.DS_Store

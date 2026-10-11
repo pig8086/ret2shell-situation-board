@@ -1,0 +1,32 @@
+# situation-board 赛事态势大屏 —— 容器化部署
+#
+#   cp .env.example .env        # 首次：填平台与 Grafana 凭据
+#   docker compose up -d --build
+#   docker compose logs -f      # 启动时的配置告警在这里
+#
+# 配置整份来自 .env（作为环境变量注入容器），.env 本身不进镜像 —— 见 .dockerignore。
+# 只想先看效果：把 .env 里的 MOCK_MODE 设成 true 再起，不会连任何外部系统。
+
+services:
+  situation-board:
+    build:
+      context: .
+    image: situation-board:latest
+    container_name: situation-board
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    # 端口跟 .env 里的 PORT 走（compose 会自动读同目录的 .env 做插值）。
+    ports:
+      - "${PORT:-8802}:${PORT:-8802}"
+
+    # 大屏要连的 ret2shell 与 Grafana 常常就跑在同一台宿主机上，而容器里的
+    # 127.0.0.1 指的是容器自己。把 .env 里的地址换成 host.docker.internal 才能
+    # 指回宿主机：Docker Desktop 自带这个名字，Linux 上要靠下面这行补上。
+    # 若两者本就在 compose 网络里，更省事的做法是直接用服务名当主机名。
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    # 健康检查继承自镜像（打 /api/ping，只看进程；数据源抖动不算不健康）。

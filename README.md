@@ -60,6 +60,8 @@ ret2shell 与 Grafana 的机器上。
 
 ## 2. 快速开始
 
+### 2.1 源码运行
+
 ```bash
 cd situation-board
 pnpm install
@@ -102,6 +104,67 @@ pnpm dev:server           # node --watch，改后端自动重启
 
 生产部署就是 `pnpm build` 之后再 `pnpm start` —— 同一个进程既提供 API / WebSocket，
 也托管前端静态资源，不需要 nginx。
+
+### 2.2 容器部署
+
+仓库自带 `Dockerfile`（BuildKit，多阶段）与 `docker-compose.yml`。镜像里是构建好的
+`dist/` 加 BFF，跑起来同样是一个自带前端与 WebSocket 的进程——宿主机不需要装 Node，
+也不需要 nginx。
+
+```bash
+docker build -t situation-board:latest .        # podman 同样可用
+
+docker run -d --name situation-board \
+  -p 8802:8802 --env-file .env \
+  situation-board:latest
+```
+
+用 compose 更省事，端口会跟着 `.env` 里的 `PORT` 走：
+
+```bash
+cp .env.example .env          # 首次
+docker compose up -d --build
+docker compose logs -f        # 启动时的配置告警在这里
+```
+
+几个容器环境下特有的点：
+
+- **`.env` 不在镜像里。** `.dockerignore` 把它挡在构建上下文外，平台账号与 Grafana
+  令牌只在运行时经 `--env-file` / `env_file` 注入。换环境只换这一份文件，不动镜像。
+- **容器里的 `127.0.0.1` 是容器自己。** `.env` 默认写的 `http://127.0.0.1:8080`
+  在裸机上正确，在容器里会指向空处。要连宿主机上的 ret2shell 或 Grafana 就改成
+  `host.docker.internal`：
+
+  ```ini
+  RET2SHELL_BASE_URL=http://host.docker.internal:8080
+  PROMETHEUS_URL=http://host.docker.internal:9090
+  ```
+
+  compose 文件已经加了 `host.docker.internal:host-gateway` 映射（Docker Desktop
+  自带这个名字，Linux 上需要这一行）。若两者本来就在同一个 compose 网络里，
+  直接用服务名当主机名更省事。
+- **探针打的是 `/api/ping`，不是 `/api/board/health`。** 后者在数据源不可达时返回
+  503，而大屏本就该在那种情况下继续展播；拿它当健康检查，Grafana 一抖动容器就会
+  被判死重启，等于用一块坏屏换掉一块好屏。
+- **进程以非 root 用户运行**，`/app` 不可写，因此 `pnpm probe --write-env`
+  在容器里用不了——回写配置只在源码部署时有意义，容器里改 `.env` 然后重建即可。
+  纯体检照常可用：
+
+  ```bash
+  docker exec situation-board node scripts/probe.mjs
+  ```
+
+想先离线看效果，不必改镜像，`MOCK_MODE=true` 就走内置模拟数据：
+
+```bash
+docker run --rm -p 8802:8802 -e MOCK_MODE=true situation-board:latest
+```
+
+镜像默认走 npm 镜像源（`registry.npmmirror.com`）加速安装；网络在境外时换回官方源：
+
+```bash
+docker build --build-arg NPM_REGISTRY=https://registry.npmjs.org -t situation-board:latest .
+```
 
 ---
 
@@ -255,6 +318,7 @@ pnpm dev:server           # node --watch，改后端自动重启
 ### 排障接口
 
 ```bash
+curl localhost:8802/api/ping            # 存活探针：进程还在就返回 200，容器健康检查打的就是它
 curl localhost:8802/api/board/health    # 各数据源健康度，异常时返回 503
 curl localhost:8802/api/board/metrics   # 原始集群指标，用来对账 PromQL
 curl localhost:8802/api/board/events    # 最近事件流
