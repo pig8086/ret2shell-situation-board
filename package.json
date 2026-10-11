@@ -1,0 +1,35 @@
+{
+  "name": "situation-board",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Ret2Shell 赛事态势大屏 —— 独立投屏看板，对接 ret2shell 事件推送与 Grafana 只读数据",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "node --watch server/index.mjs",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node server/index.mjs",
+    "probe": "node scripts/probe.mjs",
+    "test": "node --test \"server/**/*.test.mjs\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "echarts": "^6.1.0",
+    "express": "^5.2.1",
+    "solid-js": "^1.9.17",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^26.6.3",
+    "@types/ws": "^8.18.1",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.1",
+    "vite-plugin-solid": "^2.11.14"
+  }
+}

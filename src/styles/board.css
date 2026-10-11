@@ -1,0 +1,404 @@
+@import "tailwindcss";
+
+/* ═══════════════════════════════════════════════════════════════
+   字体：沿用 ret2shell 的 Reverier Mono，保证与平台同一套视觉语气
+   ═══════════════════════════════════════════════════════════════ */
+@font-face {
+  font-family: "Reverier Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/reverier-mono.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Reverier Mono";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/reverier-mono-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Reverier Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/reverier-mono-bold.woff2") format("woff2");
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   设计令牌
+
+   取色参考 i春秋靶场排行榜：深海军蓝的底 + 皇家蓝的主色 + 金色的强调。
+   比早先那套"青色科幻"更接近赛事平台本身的观感，投影到会议室里也更容易
+   和选手看到的页面呼应起来。
+
+   这里只放**界面**用色。题目分类、图表系列这类需要多个彼此可分辨颜色的场景
+   另有一套色板，在 src/lib/theme.ts 里（canvas 与 ECharts 读不到 CSS 变量）。
+   ═══════════════════════════════════════════════════════════════ */
+@theme {
+  --font-mono: "Reverier Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Reverier Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 底色：从最深的 void 到抬起的面 raise 逐级抬升。
+     取值贴着 i春秋靶场排行榜实测出来的那几个面：
+     页面底 #161c4e、表格暗行 #001f61、亮行 #002c71。
+     早先那套（#04091b 一路到 #0c1a3d）几乎是无彩的黑，
+     所以怎么看都不像那个味道——差别不在主色，在这一层。 */
+  --color-hud-void: #080d30;
+  --color-hud-abyss: #0a1240;
+  --color-hud-deep: #0b1a55;
+  --color-hud-panel: #0d2470;
+  --color-hud-raise: #11307f;
+
+  /* 描边与分隔线 */
+  --color-hud-line: #24529f;
+  --color-hud-line-soft: #16357a;
+
+  /* 语义色：蓝=结构/信息，金=强调/热度，红=威胁，绿=正常，紫=辅助 */
+  --color-hud-primary: #4d9fff;
+  --color-hud-primary-soft: #8cc2ff;
+  --color-hud-gold: #ffc93c;
+  --color-hud-danger: #ff4d4f;
+  --color-hud-success: #2fd39c;
+  --color-hud-aux: #8b8cff;
+
+  /* 文字层级 */
+  --color-hud-ink: #eaf2ff;
+  --color-hud-mute: #a6c3e8;
+  --color-hud-dim: #6d8dbd;
+  --color-hud-ghost: #3f5f9b;
+
+  --animate-scan: hud-scan 7s linear infinite;
+  --animate-pulse-dot: hud-pulse-dot 1.8s ease-in-out infinite;
+  --animate-breathe: hud-breathe 4.5s ease-in-out infinite;
+  --animate-flicker: hud-flicker 6s steps(1, end) infinite;
+  --animate-rise: hud-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-sweep: hud-sweep 3.2s ease-in-out infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   基础
+   ═══════════════════════════════════════════════════════════════ */
+@layer base {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    background: var(--color-hud-void);
+  }
+
+  body {
+    font-family: var(--font-mono);
+    color: var(--color-hud-ink);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 大屏常驻运行，选中高亮只会添乱 */
+  * {
+    user-select: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   舞台：固定 1920×1080 画布，整体缩放适配任意分辨率
+   这样布局永不回流，投屏构图在任何屏幕上都完全一致
+   ═══════════════════════════════════════════════════════════════ */
+.stage-wrap {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  flex: none;
+  transform: scale(var(--stage-scale, 1));
+  transform-origin: center center;
+  background:
+    /* 右侧一大片蓝紫星云：参考图里最有"那味"的一层 */
+    radial-gradient(1150px 820px at 80% 32%, rgba(46, 106, 214, 0.36), transparent 66%),
+    radial-gradient(860px 640px at 90% 66%, rgba(30, 76, 178, 0.28), transparent 68%),
+    /* 球体背后的一圈暖光，把中心视觉托起来 */
+    radial-gradient(780px 780px at 45% 52%, rgba(255, 138, 60, 0.12), transparent 70%),
+    radial-gradient(1200px 700px at 12% 6%, rgba(77, 159, 255, 0.15), transparent 64%),
+    linear-gradient(180deg, #0a1038 0%, #060b2a 52%, #0a1038 100%);
+  overflow: hidden;
+}
+
+/* 极细网格，给深空一个尺度参照 */
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(77, 159, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(77, 159, 255, 0.05) 1px, transparent 1px);
+  background-size: 96px 96px;
+  mask-image: radial-gradient(circle at 50% 45%, black 25%, transparent 78%);
+  pointer-events: none;
+}
+
+/* 顶部与底部的暗角，把视觉压回中心 */
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 10, 40, 0.8) 0%, transparent 14%, transparent 86%, rgba(6, 10, 40, 0.8) 100%);
+  pointer-events: none;
+}
+
+/* 星场层：由 canvas 绘制，位于内容之下 */
+.starfield {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   面板外框：玻璃面 + 细亮边 + 发光标题条
+   ═══════════════════════════════════════════════════════════════ */
+.panel {
+  position: relative;
+  /* 半透明的玻璃面，而不是实心的深色块——星空要能透上来。
+     实心面板会把背景压成一块块深色矩形，那正是"没那味"的来源。 */
+  background: linear-gradient(180deg, rgba(16, 44, 104, 0.34) 0%, rgba(8, 22, 66, 0.22) 100%);
+  border: 1px solid rgba(86, 164, 255, 0.42);
+  box-shadow:
+    0 0 24px rgba(0, 0, 0, 0.4),
+    inset 0 0 38px rgba(77, 159, 255, 0.07);
+  backdrop-filter: blur(3px) saturate(1.08);
+}
+
+/* 内侧高光，让面板有厚度 */
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(140, 194, 255, 0.22),
+    inset 0 0 46px rgba(77, 159, 255, 0.05);
+  pointer-events: none;
+}
+
+/* 扫描线：缓慢自上而下掠过面板，是「正在监控」的持续暗示 */
+.panel-scan::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 84px;
+  background: linear-gradient(180deg, transparent, rgba(77, 159, 255, 0.09), transparent);
+  animation: var(--animate-scan);
+  pointer-events: none;
+}
+
+/* 标题条：一条从实到虚的蓝色光带，标题压在亮端 */
+.panel-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 14px 0 28px;
+  border-bottom: 1px solid rgba(86, 164, 255, 0.3);
+  background: linear-gradient(
+    90deg,
+    rgba(45, 116, 222, 0.72) 0%,
+    rgba(45, 116, 222, 0.24) 58%,
+    rgba(45, 116, 222, 0) 100%
+  );
+}
+
+.panel-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #ffffff;
+  text-shadow: 0 0 12px rgba(140, 194, 255, 0.75);
+  white-space: nowrap;
+}
+
+.panel-sub {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: rgba(180, 214, 255, 0.72);
+  white-space: nowrap;
+}
+
+.panel-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  /* 让面板内容自己按 flex 分配高度：图表用 flex-1，列表用滚动区域。 */
+  display: flex;
+  flex-direction: column;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   通用零件
+   ═══════════════════════════════════════════════════════════════ */
+.hud-label {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-hud-dim);
+}
+
+.hud-value {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-hud-ink);
+}
+
+.glow-primary {
+  text-shadow: 0 0 14px rgba(77, 159, 255, 0.55);
+}
+.glow-gold {
+  text-shadow: 0 0 14px rgba(255, 201, 60, 0.55);
+}
+.glow-danger {
+  text-shadow: 0 0 14px rgba(255, 77, 79, 0.55);
+}
+.glow-success {
+  text-shadow: 0 0 14px rgba(47, 211, 156, 0.5);
+}
+
+/* 实时状态点 */
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex: none;
+  animation: var(--animate-pulse-dot);
+}
+
+.hud-scroll {
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-hud-line) transparent;
+  /* 关掉滚动锚定：自动滚动自己持有权威位置，浏览器的锚定补偿会和它互相打架。 */
+  overflow-anchor: none;
+}
+
+.hud-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.hud-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.hud-scroll::-webkit-scrollbar-thumb {
+  background: var(--color-hud-line);
+  border-radius: 3px;
+}
+
+/* 跑马灯：用于底部事件滚动条 */
+.ticker-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 56px;
+  white-space: nowrap;
+  will-change: transform;
+  animation: hud-ticker var(--ticker-duration, 60s) linear infinite;
+}
+
+.ticker-viewport:hover .ticker-track {
+  animation-play-state: paused;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   关键帧
+   ═══════════════════════════════════════════════════════════════ */
+@keyframes hud-scan {
+  0% {
+    transform: translateY(-100px);
+  }
+  100% {
+    transform: translateY(1080px);
+  }
+}
+
+@keyframes hud-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 currentColor;
+  }
+  50% {
+    opacity: 0.55;
+    box-shadow: 0 0 10px 2px currentColor;
+  }
+}
+
+@keyframes hud-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes hud-flicker {
+  0%,
+  96%,
+  100% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0.72;
+  }
+  98% {
+    opacity: 1;
+  }
+  99% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes hud-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hud-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes hud-ticker {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-scan::after,
+  .ticker-track,
+  .live-dot {
+    animation: none;
+  }
+}

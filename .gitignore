@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+.DS_Store
+
+# 用真实比赛数据截的图：含队伍名与单位名，不随仓库分发
+docs/screenshot-live.png
